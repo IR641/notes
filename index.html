@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gestion des notes</title>
+<style id="css">
+:root{--bg:#f4f6f8;--fg:#1b1f24;--card:#fff;--mut:#5f6b76;--ac:#1a6b4f;--acf:#fff;--bd:#d6dce2;--er:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13171a;--fg:#eceff2;--card:#1d2226;--mut:#9aa5ae;--ac:#4cc39a;--acf:#06251a;--bd:#323a41;--er:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#13171a;--fg:#eceff2;--card:#1d2226;--mut:#9aa5ae;--ac:#4cc39a;--acf:#06251a;--bd:#323a41;--er:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.w{max-width:760px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
+h1{font-size:1.2rem;margin:4px 0}h2{font-size:1.05rem;margin:0 0 8px}
+input,select,textarea,button{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;max-width:100%}
+input,select{width:100%}textarea{width:100%;min-height:90px}
+button{background:var(--ac);color:var(--acf);border:0;font-weight:600;cursor:pointer}
+button.s{background:transparent;color:var(--fg);border:1px solid var(--bd)}button.d{background:transparent;color:var(--er);border:1px solid var(--er)}
+.tabs,.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.tabs button,.chips button{white-space:nowrap;flex:0 0 auto}.tabs button{background:var(--card);color:var(--fg);border:1px solid var(--bd)}.tabs button.on{background:var(--ac);color:var(--acf)}
+.seg{display:flex;gap:6px}.seg button{flex:1}
+.r{display:flex;gap:6px;align-items:center;margin:6px 0}.r>*{flex:1}.r>.n{flex:0 0 28px;color:var(--mut);font-size:.85rem}.r>.b{flex:0 0 auto}
+input.miss{border-color:var(--er);box-shadow:0 0 0 1px var(--er)}
+.m{color:var(--mut);font-size:.88rem}.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.93rem}th,td{padding:6px 5px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+.ok{color:var(--ac);font-weight:700}.ko{color:var(--er);font-weight:700}.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+input.chk{border-color:#e08a00;box-shadow:0 0 0 1px #e08a00}</style></head>
+<body><div class="w" id="app"></div>
+<script id="code">
+var PAY=null;try{var pe=document.getElementById("pay");if(pe)PAY=JSON.parse(pe.textContent)}catch(e){}
+var LS={g:function(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},s:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert("Enregistrement impossible sur cet appareil.")}}};
+var acc=LS.g("gn_acc",[]),me=null,D=null,tab="disc",per=0,dsc=0,box="",tdo=false;
+var PN=["1er trimestre","2e trimestre","3e trimestre","Bilan annuel"],PS=["T1","T2","T3"];
+function mk(){var d=[];for(var i=0;i<18;i++)d.push({n:"",c:1});return{cls:"",disc:d,el:[],dc:[{},{},{}]}}
+function nel(n,g,s){return{n:n,g:g,s:s,k:[{},{},{}],x:[{},{},{}],t:[0,0,0]}}
+function mig(d){d.dc=d.dc||[{},{},{}];d.niv=d.niv||"";d.el.forEach(function(e){e.x=e.x||[{},{},{}];e.t=e.t||[0,0,0]});d.el.sort(cmpN);return d}
+function load(u){return mig(LS.g("gn_d_"+u,mk()))}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function $(i){return document.getElementById(i)}
+function sD(){if(!me||!D)return;LS.s(me.k||"gn_d_"+me.u,D);var s=$("sv");if(s)s.textContent="✓ Enregistré à "+new Date().toLocaleTimeString("fr-FR")}
+function sA(){LS.s("gn_acc",acc)}
+function rd(x){return Math.round(x*100+1e-9)/100}
+function ge(v,t){return rd(v)>=t}
+function f2(x){return x==null?"–":rd(x).toFixed(2).replace(".",",")}
+function dl(){var a=[];D.disc.forEach(function(d,i){if(d.n)a.push(i)});return a}
+function act(p){var a=[];D.disc.forEach(function(d,i){if(d.n&&d.c==1&&!D.dc[p][i])a.push(i)});return a}
+var APPV="8",NIVS=["CP1","CP2","CE1","CE2","CM1","CM2"];
+function nm(s){return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z]/g,"")}
+function barN(n){n=nm(n);return(D.niv=="CM1"||D.niv=="CM2")&&/etudedetexte|sciences?d?observation|geograph|histoire|probleme|operation/.test(n)?20:10}
+function bar(i){return barN(D.disc[i].n)}
+var DCP=["Écriture","Copie","Langage","Calcul","Exercice d’observation","Dessin","Lecture","Récitation Chant"],DCM=["Rédaction","Étude de texte","Dictée","Histoire et Géographie","Science d’observation","Présentation","Problème","Opération","Dessin","Récitation Chant","Anglais","ECP","EPS","Lecture"],DCE=["Écriture","Copie","Expression écrite","Dictée","Vocabulaire","Grammaire","Orthographe","Conjugaison","Opération","Problème","Histoire","Géographie","Science d’observation","Dessin","Lecture","Récitation Chant","Anglais","ECP"],DEFD={CP1:DCP,CP2:DCP,CE1:DCE,CE2:DCE,CM1:DCM,CM2:DCM};
+function fillDef(L){D.disc=[];for(var i=0;i<18;i++)D.disc.push({n:L[i]||"",c:1});D.dc=[{},{},{}]}
+function chN(v){D.niv=v;if(DEFD[v]&&!D.disc.some(function(d){return d.n}))fillDef(DEFD[v]);sD();render()}
+function loadDef(){var L=DEFD[D.niv];if(!L)return alert("Choisissez d’abord un niveau (CP1 à CM2).");
+ var any=D.disc.some(function(d,i){return d.n&&hasData(i)});
+ if(!confirm(any?"Des notes existent déjà : les disciplines déjà présentes sont conservées avec leurs notes, les disciplines manquantes de la liste de "+D.niv+" sont ajoutées dans les emplacements libres. Continuer ?":"Remplacer la liste des disciplines par celle de "+D.niv+" ?"))return;
+ if(!any){fillDef(L);sD();render();return}
+ var add=0,miss=0;L.forEach(function(n){var j=-1;D.disc.forEach(function(d,q){if(j<0&&d.n&&nm(d.n)==nm(n))j=q});if(j>=0)return;D.disc.forEach(function(d,q){if(j<0&&!d.n)j=q});if(j<0){miss++;return}D.disc[j].n=n;D.disc[j].c=1;add++});
+ sD();render();alert(add+" discipline(s) ajoutée(s)."+(miss?"\n"+miss+" non ajoutée(s) : plus d’emplacement libre.":""))}
+function gtx(){var g=0,f=0;D.el.forEach(function(e){if(e.n.trim()){if(e.g=="F")f++;else g++}});return"Garçons : "+g+" · Filles : "+f+" · Total : "+(g+f)}
+function uc(){var c=$("gc");if(c)c.textContent=gtx()}
+function avg(e,p,A){if(e.t[p])return{d:1,m:null,x:0};var L=A.filter(function(i){return !e.x[p][i]}),s=0,n=0,t=0;L.forEach(function(i){var v=e.k[p][i];if(v!=null){s+=v;t+=bar(i);n++}});return{m:n?s/t*10:null,x:L.length-n}}
+function res(p){var rows;
+ if(p<3){var A=act(p);rows=D.el.map(function(e){var a=avg(e,p,A);return{e:e,m:a.m,x:a.x,d:a.d}})}
+ else{var As=[0,1,2].map(act);rows=D.el.map(function(e){var ms=[0,1,2].map(function(q){return avg(e,q,As[q])}),s=0,n=0,x=0;ms.forEach(function(a){x+=a.x;if(a.m!=null){s+=a.m;n++}});return{e:e,ms:ms,m:n?s/n:null,x:x}})}
+ rows.forEach(function(r){r.r=r.m==null?null:1+rows.filter(function(o){return o.m!=null&&rd(o.m)>rd(r.m)}).length});
+ var v=rows.filter(function(r){return r.m!=null});
+ rows.sort(function(a,b){return (a.r==null?999:a.r)-(b.r==null?999:b.r)});
+ return{rows:rows,cm:v.length?v.reduce(function(a,r){return a+r.m},0)/v.length:null,nx:rows.filter(function(r){return r.x>0}).length}}
+function gen(){var c="abcdefghjkmnpqrstuvwxyz23456789",s="";for(var i=0;i<8;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
+function hasData(i){return D.el.some(function(e){return[0,1,2].some(function(p){return e.k[p][i]!=null||e.x[p][i]})})||[0,1,2].some(function(p){return D.dc[p][i]})}
+function mtx(){var n=D.el.filter(function(e){return !e.t[per]&&!e.x[per][dsc]&&e.k[per][dsc]==null}).length,st=ust(),u=D.el.filter(function(e){return !e.t[per]&&!e.x[per][dsc]&&unu(e.k[per][dsc],st)}).length;return(n?"⚠ "+n+" note(s) manquante(s) : saisissez-la ou déclarez l’élève dispensé (Disp.).":"✓ Toutes les notes de cette discipline sont saisies.")+(u?" ⚠ "+u+" note(s) inhabituelle(s) à vérifier (cadre orange).":"")}
+function render(){var h;if(me&&D&&tab!="el")sortE();
+ if(PAY&&!me&&LS.g("gu_f_"+PAY.u,0)>=5){h='<div class="card"><h1>🔒 Application bloquée</h1><p class="m">Trop d’essais incorrects. Envoyez un message à l’administrateur pour obtenir un code de déblocage, puis saisissez-le ici.</p><div class="r"><input id="uc" placeholder="Code de déblocage"></div><button onclick="uunl()">Débloquer</button></div>'}
+ else if(PAY&&!me){h='<div class="card"><h1>🎓 Gestion des notes</h1><p class="m">Compte : <b>'+esc(PAY.u)+'</b></p><div class="r"><input id="p" type="password" placeholder="Mot de passe" onkeydown="if(event.key==\'Enter\')ulogin()"></div><button onclick="ulogin()">Ouvrir</button>'+(LS.g("gu_pay",null)?'<details class="card"><summary class="m">Recevoir un nouveau fichier d’accès</summary><input type="file" onchange="loadAcc(this)"></details>':"")+(window.crypto&&crypto.subtle?"":'<p class="ko">Enregistrez ce fichier sur le téléphone puis ouvrez-le avec Chrome.</p>')+'</div>'}
+ else if(!PAY&&!acc.length){h='<div class="card"><h1>🎓 Gestion des notes</h1><p class="m">Première utilisation : créez le compte administrateur.</p><div class="r"><input id="u" placeholder="Identifiant"></div><div class="r"><input id="p" placeholder="Mot de passe"><button class="b s" onclick="$(\'p\').value=gen()">Proposer</button></div><button onclick="setup()">Créer</button></div><div class="card"><h2>Vous êtes utilisateur ?</h2><p class="m">Choisissez le fichier d’accès « Acces_… » reçu de l’administrateur (WhatsApp) :</p><input type="file" onchange="loadAcc(this)"></div>'}
+ else if(!me){h='<div class="card"><h1>🎓 Gestion des notes</h1><div class="r"><input id="u" placeholder="Identifiant" autocapitalize="off"></div><div class="r"><input id="p" type="password" placeholder="Mot de passe"></div><button onclick="login()">Se connecter</button><p class="m">Utilisateur sans compte sur cet appareil ? Collez le code d’accès donné par l’administrateur :</p><textarea id="imp" placeholder="Code d’accès"></textarea><button class="s" onclick="imp()">Importer</button></div>'}
+ else{h='<div class="top"><h1>🎓 '+esc(D.cls||"Ma classe")+'</h1><span class="m">'+esc(me.u)+' <button class="s" onclick="undo()">↶ Annuler</button> <button class="s" onclick="quit()">Quitter</button></span></div><p class="m" id="sv">✓ Enregistrement automatique actif</p>'+bkb()+'<div class="tabs">'+[["disc","Disciplines"],["el","Élèves"],["notes","Notes"],["res","Résultats"],["cpt","Compte"]].map(function(t){return'<button class="'+(tab==t[0]?"on":"")+'" onclick="tab=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join("")+'</div>'+V[tab]()}
+ $("app").innerHTML=h}
+function start(a){var pv=LS.g("gn_v",null);LS.s("gn_v",APPV);if(pv!==APPV&&LS.g("gn_d_"+a.u,null))alert("Nouvelle version : vos données ont été reprises automatiquement.");me=a;D=load(a.u);LS.s("gn_b_"+a.u,D);tab="disc";try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}render()}
+function setup(){var u=$("u").value.trim(),p=$("p").value;if(!u||!p)return alert("Remplissez les deux champs.");if(p.length<6)return alert("Mot de passe : 6 caractères minimum.");acc=[{u:u,p:p,a:1}];sA();start(acc[0])}
+function login(){var u=$("u").value.trim(),p=$("p").value,f=LS.g("gn_f",{n:0,t:0});if(Date.now()<f.t)return alert("Trop d’essais. Réessayez dans "+Math.ceil((f.t-Date.now())/60000)+" min.");var a=acc.filter(function(x){return x.u==u&&x.p==p})[0];if(!a){f.n++;if(f.n>=5){f.t=Date.now()+3e5;f.n=0}LS.s("gn_f",f);return alert("Identifiant ou mot de passe incorrect.")}LS.s("gn_f",{n:0,t:0});start(a)}
+var V={
+disc:function(){var h='<div class="card"><h2>Classe</h2><select onchange="chN(this.value)"><option value="">Niveau (non précisé : tout sur 10)</option>'+NIVS.map(function(n){return'<option'+(D.niv==n?" selected":"")+'>'+n+'</option>'}).join("")+'</select><div class="r"><input value="'+esc(D.cls)+'" placeholder="Nom de la classe (ex. CM2 A)" oninput="D.cls=this.value;sD()"></div><p class="m">CP1, CP2, CE1, CE2 : toutes les disciplines sur 10. CM1 et CM2 : Étude de texte, Histoire et Géographie, Science d’observation, Problème et Opération sur 20, les autres sur 10. Le barème s’affiche à droite de chaque discipline. Moyenne générale = total des points ÷ total des barèmes × 10 (une discipline sur 20 pèse deux fois plus).</p>'+(DEFD[D.niv]?'<p class="m"><b>Disciplines de '+D.niv+' :</b> '+DEFD[D.niv].map(function(n){return esc(n)+' /'+barN(n)}).join(' ; ')+'. Total des barèmes : '+DEFD[D.niv].reduce(function(a,n){return a+barN(n)},0)+'.</p><button class="s" onclick="loadDef()">📋 Charger les disciplines de '+D.niv+'</button>':'')+'</div><div class="card"><h2>Disciplines (18 emplacements)</h2><p class="m">Coefficient 1 ou 0. Une discipline ne peut pas être effacée une fois nommée (réservé à l’administrateur, et seulement si elle n’a aucune donnée). La dispense (classe entière ou un élève) se déclare dans l’onglet Notes.</p>';
+ D.disc.forEach(function(d,i){h+='<div class="r"><span class="n">'+(i+1)+'</span><input value="'+esc(d.n)+'" placeholder="Discipline" oninput="dn('+i+',this,0)" onblur="dn('+i+',this,1)"><span class="b m" id="bl'+i+'">'+(d.n?"/"+bar(i):"")+'</span><select class="b" style="flex:0 0 78px" onchange="D.disc['+i+'].c=+this.value;sD()"><option value="1"'+(d.c==1?" selected":"")+'>Coef 1</option><option value="0"'+(d.c==0?" selected":"")+'>Coef 0</option></select></div>'});
+ return h+'</div>'},
+el:function(){var h='<div class="card"><h2>Élèves ('+D.el.length+'/150)</h2><p id="gc" style="margin:4px 0;font-weight:600">'+gtx()+'</p><div class="r"><input id="nn" placeholder="Nom et prénoms"></div><div class="r"><select id="ng"><option>M</option><option>F</option></select><select id="ns"><option>Passant</option><option>Redoublant</option></select><button class="b" onclick="addE()">Ajouter</button></div><details><summary class="m">Importer ou coller une liste d’élèves</summary><p class="m">Un élève par ligne : Nom et prénoms ; Genre (M ou F) ; Statut (P ou R). Seul le nom est obligatoire. Pour un fichier Excel : « Enregistrer sous » au format CSV.</p><input type="file" accept=".csv,.txt,text/*" onchange="rdF(this,function(t){addRows(parseL(t))})"><textarea id="bulk" placeholder="Ex. : OUEDRAOGO Awa ; F"></textarea><button class="s" onclick="addB()">Ajouter la liste</button></details>'+'</div><div class="card"><p class="m">Classement alphabétique automatique. Corrigez un nom en le modifiant ; pour retirer des élèves, cochez-les puis touchez « Retirer ».</p><input placeholder="🔍 Rechercher un élève" oninput="qf(this.value)"><div class="r"><button class="s" onclick="ckAll()">Tout cocher</button><button class="d" onclick="delSel()">🗑 Retirer les élèves cochés</button></div>';
+ D.el.forEach(function(e,i){h+='<div class="r" data-n="'+esc(nm(e.n))+'"><span class="n">'+(i+1)+'</span><input type="checkbox" class="b ck" style="flex:0 0 22px;width:22px" data-i="'+i+'"><input value="'+esc(e.n)+'" oninput="if(this.value.trim()){D.el['+i+'].n=this.value;sD();uc()}" onchange="ren(this,'+i+')"><select class="b" style="flex:0 0 56px" onchange="D.el['+i+'].g=this.value;sD();uc()"><option'+(e.g=="M"?" selected":"")+'>M</option><option'+(e.g=="F"?" selected":"")+'>F</option></select><select class="b" style="flex:0 0 108px" onchange="D.el['+i+'].s=this.value;sD()"><option'+(e.s=="Passant"?" selected":"")+'>Passant</option><option'+(e.s=="Redoublant"?" selected":"")+'>Redoublant</option></select>'+'</div>'});
+ return h+(D.el.length?"":'<p class="m">Aucun élève.</p>')+'</div>'},
+notes:function(){if(per>2)per=2;var ds=dl(),h='<div class="card"><div class="seg">'+[0,1,2].map(function(i){return'<button class="'+(per==i?"":"s")+'" onclick="sp('+i+')">'+PN[i]+'</button>'}).join("")+'</div>';
+ if(!ds.length)return h+'<p class="m">Saisissez d’abord les disciplines.</p></div>';
+ if(ds.indexOf(dsc)<0)dsc=ds[0];var d=D.disc[dsc],z=d.c==0||D.dc[per][dsc];
+ h+='<div class="chips">'+ds.map(function(i){var q=D.disc[i],zz=q.c==0||D.dc[per][i],w=!zz&&D.el.some(function(e){return !e.t[per]&&!e.x[per][i]&&e.k[per][i]==null});return'<button class="'+(i==dsc?"":"s")+'" onclick="sd('+i+')">'+esc(q.n)+(zz?" (0)":w?" ⚠":"")+'</button>'}).join("")+'</div><div class="r"><button class="s" onclick="nd(-1)">← Précédente</button><button class="s" onclick="nd(1)">Suivante →</button></div>';
+ if(d.c==1)h+='<label class="r"><input type="checkbox" style="flex:0 0 22px" '+(D.dc[per][dsc]?"checked":"")+' onchange="dcl(this.checked)"><span>Discipline dispensée pour toute la classe (coef. 0 ce trimestre)</span></label>';
+ else h+='<p class="m">Coefficient 0 : discipline non comptée.</p>';
+ if(!z){h+='<p class="m" id="mc">'+mtx()+'</p><input placeholder="🔍 Rechercher un élève" oninput="qf(this.value)">';var st=ust();
+  D.el.forEach(function(e,j){var v=e.k[per][dsc],row;
+   if(e.t[per])row='<span class="m">Non concerné (trimestre)</span>';
+   else if(e.x[per][dsc])row='<span class="m">Dispensé</span><button class="s b" onclick="dx('+j+',0)">Annuler</button>';
+   else row='<input class="b ni'+(v==null||v>bar(dsc)?" miss":"")+(unu(v,st)?" chk":"")+'" style="flex:0 0 72px" inputmode="decimal" enterkeyhint="next" placeholder="/'+bar(dsc)+'" value="'+(v==null?"":String(v).replace(".",","))+'" oninput="setN('+j+',this)" onkeydown="ek(event,this)"><button class="s b" onclick="dx('+j+',1)">Disp.</button>';
+   h+='<div class="r" data-n="'+esc(nm(e.n))+'"><span class="n">'+(j+1)+'</span><span>'+esc(e.n)+'</span>'+row+'</div>'});
+  if(!D.el.length)h+='<p class="m">Ajoutez des élèves.</p>'}
+ h+='</div><details class="card"'+(tdo?" open":"")+' ontoggle="tdo=this.open"><summary><b>Élèves non concernés par ce trimestre</b></summary><p class="m">Cochez un élève absent de tout le trimestre : pas de note, pas de moyenne, et sa moyenne annuelle se calcule sur les trimestres réalisés.</p>'+D.el.map(function(e,j){return'<label class="r"><input type="checkbox" style="flex:0 0 22px" '+(e.t[per]?"checked":"")+' onchange="dt('+j+',this.checked)"><span>'+esc(e.n)+'</span></label>'}).join("")+'</details>';
+ return h},
+res:function(){var R=res(per),h='<div class="card"><select onchange="per=+this.value;render()">'+PN.map(function(n,i){return'<option value="'+i+'"'+(per==i?" selected":"")+'>'+n+'</option>'}).join("")+'</select><div class="r"><button class="s" onclick="exPdf(0)">📄 PDF</button><button class="s" onclick="exPdf(1)">📄 PDF année</button></div><div class="r"><button class="s" onclick="exCsv()">⬇ Excel (CSV)</button><button class="s" onclick="sendTxt()">📤 Résumé WhatsApp</button></div><p><b>Moyenne de la classe : '+f2(R.cm)+'</b> / 10</p>'+(R.nx?'<p class="ko">⚠ '+R.nx+' élève(s) avec notes manquantes : donnez la note ou déclarez-le dispensé (onglet Notes). Moyennes provisoires.</p>':"")+'</div><div class="card sc"><table><tr><th>Rang</th><th>Nom</th><th>G</th><th>Statut</th>'+(per==3?"<th>T1</th><th>T2</th><th>T3</th>":"")+'<th>Moy.</th>'+(per==3?"<th>Décision</th>":"")+'<th>Manq.</th></tr>';
+ R.rows.forEach(function(r){h+='<tr><td>'+rk(r,R.rows)+'</td><td>'+esc(r.e.n)+'</td><td>'+r.e.g+'</td><td>'+r.e.s+'</td>'+(per==3?r.ms.map(function(a){return"<td>"+(a.d?"Disp.":f2(a.m))+"</td>"}).join(""):"")+'<td><b>'+(r.m==null&&r.d?"Disp.":f2(r.m))+'</b></td>'+(per==3?'<td class="'+(r.m==null?"":!ge(r.m,5)?"ko":"ok")+'">'+(r.m==null?"–":!ge(r.m,5)?"Redouble":"Passe")+'</td>':"")+'<td class="ko">'+(r.x?"⚠ "+r.x:"")+'</td></tr>'});
+ return h+'</table>'+(per==3?'<p class="m">Bilan annuel = somme des moyennes des trimestres réalisés ÷ nombre de trimestres réalisés. Un trimestre « non concerné » ou sans aucune note dans la classe est ignoré. Décision : passe si la moyenne annuelle est de 5 à 10 (5 et 10 inclus), redouble si elle est de 0 à 4,99.</p>':"")+'</div>'+stats(R)},
+cpt:function(){if(PAY)return bkCards();var h='<div class="card"><h2>Mon mot de passe</h2><div class="r"><input id="np" placeholder="Nouveau mot de passe"><button class="b" onclick="chgP(me.u,$(\'np\').value)">Changer</button></div></div>';
+ if(me.a){h+='<div class="card"><h2>Utilisateurs</h2>'+acc.map(function(a){var u=esc(a.u);return'<div class="r" style="flex-wrap:wrap"><span><b>'+u+'</b>'+(a.a?" (admin)":"")+' · '+esc(a.p)+'</span><button class="s b" onclick="chgP(\''+u+'\',prompt(\'Nouveau mot de passe (vide = proposition automatique)\')||gen())">Modifier</button>'+(a.a?"":'<button class="s b" onclick="mkf(\''+u+'\')">Fichier</button><button class="s b" onclick="mkf(\''+u+'\',1)">Accès en ligne</button><button class="s b" onclick="unl(\''+u+'\')">Débloquer</button><button class="d b" onclick="delU(\''+u+'\')">✕</button>')+'</div>'}).join("")+'<hr><div class="r"><input id="au" placeholder="Nouvel utilisateur" autocapitalize="off"></div><div class="r"><input id="ap" placeholder="Mot de passe"><button class="s b" onclick="$(\'ap\').value=gen()">Proposer</button><button class="b" onclick="addU()">Ajouter</button></div></div>'}
+ return h+'<div class="card"><h2>Fichiers pour les utilisateurs</h2><p class="m">Touchez « Accès en ligne » (version hébergée sur Internet) ou « Fichier » (application complète) à côté de l’utilisateur et envoyez le fichier obtenu (WhatsApp). Il ne contient que l’accès de cet utilisateur. Avec « Accès en ligne », la nouvelle version arrive toute seule ; avec « Fichier », il faut renvoyer un nouveau fichier. Si un utilisateur est bloqué ou a oublié son mot de passe : touchez « Débloquer » et envoyez-lui le code affiché.</p><div class="r"><button class="s" onclick="share()">Partager le lien</button></div></div>'+bkCards()}};
+function cnt(L,t){t=t||5;var o={M:[0,0],F:[0,0]};L.forEach(function(x){if(o[x.g])o[x.g][ge(x.v,t)?0:1]++});return o}
+function pc(n,t){return t?(100*n/t).toFixed(1).replace(".",",")+" %":"–"}
+function tb(t,o,a,b){function rw(n,x,y){return'<tr><td>'+n+'</td><td>'+(x+y)+'</td><td>'+x+'</td><td>'+pc(x,x+y)+'</td><td>'+y+'</td><td>'+pc(y,x+y)+'</td></tr>'}
+ return'<div class="card sc"><h2>'+t+'</h2><table><tr><th></th><th>Effectif</th><th>'+a+'</th><th>%</th><th>'+b+'</th><th>%</th></tr>'+rw("Garçons",o.M[0],o.M[1])+rw("Filles",o.F[0],o.F[1])+rw("<b>Total</b>",o.M[0]+o.F[0],o.M[1]+o.F[1])+'</table></div>'}
+function stats(R){var h='<div class="card sc"><h2>Statistiques par discipline</h2><p class="m">Élèves ayant une note dans la discipline (G = garçons, F = filles, T = total). Avoir la moyenne = avoir au moins la moitié du barème (5 sur 10, 10 sur 20).'+(per==3?' Moyenne annuelle d’une discipline = moyenne de ses notes trimestrielles.':'')+'</p><table><tr><th rowspan="2">Discipline</th><th rowspan="2">Barème</th><th colspan="3">Ont la moyenne</th><th colspan="3">N’ont pas la moyenne</th></tr><tr><th>G</th><th>F</th><th>T</th><th>G</th><th>F</th><th>T</th></tr>';
+ D.disc.forEach(function(d,i){if(!d.n||d.c!=1)return;var L=[];
+  D.el.forEach(function(e){var v;
+   if(per<3){if(e.t[per]||e.x[per][i]||D.dc[per][i])return;v=e.k[per][i]}
+   else{var s=0,n=0;[0,1,2].forEach(function(q){var w=e.k[q][i];if(!e.t[q]&&!e.x[q][i]&&!D.dc[q][i]&&w!=null){s+=w;n++}});v=n?s/n:null}
+   if(v!=null)L.push({g:e.g,v:v})});
+  if(!L.length)return;var o=cnt(L,bar(i)/2);h+='<tr><td>'+esc(d.n)+'</td><td>/'+bar(i)+'</td><td>'+o.M[0]+'</td><td>'+o.F[0]+'</td><td><b>'+(o.M[0]+o.F[0])+'</b></td><td>'+o.M[1]+'</td><td>'+o.F[1]+'</td><td><b>'+(o.M[1]+o.F[1])+'</b></td></tr>'});
+ h+='</table></div>';
+ var W=R.rows.filter(function(r){return r.m!=null}).map(function(r){return{g:r.e.g,v:r.m}});
+ h+=tb('Moyenne générale : '+PN[per],cnt(W),'Moyenne ≥ 5 (de 5 à 10)','Moyenne &lt; 5 (de 0 à 4,99)');
+ if(per==3)h+=tb('Décision de fin d’année',cnt(W),'Passent (≥ 5)','Redoublent (&lt; 5)');
+ return h+'<p class="m">Effectif = élèves ayant une moyenne. Le pourcentage est la part dans l’effectif de la ligne : chaque ligne totalise 100 %.</p>'}
+function sp(i){per=i;render()}function sd(i){dsc=i;render()}
+function nd(k){var ds=dl(),i=ds.indexOf(dsc)+k;if(i<0||i>=ds.length){if(document.activeElement)document.activeElement.blur();return}dsc=ds[i];render();var a=document.querySelector(".ni.miss")||document.querySelector(".ni");if(a)a.focus()}
+function ek(ev,inp){if(ev.key!="Enter")return;ev.preventDefault();var a=[].slice.call(document.querySelectorAll(".ni")),i=a.indexOf(inp);if(i<a.length-1)a[i+1].focus();else nd(1)}
+function dn(i,inp,b){var v=inp.value;if(v.trim()){D.disc[i].n=b?v.trim():v;sD();var l=$("bl"+i);if(l)l.textContent="/"+bar(i);return}if(b){inp.value=D.disc[i].n;return}if(me.a&&!hasData(i)){D.disc[i].n="";sD();var l2=$("bl"+i);if(l2)l2.textContent=""}}
+function dcl(c){if(c)D.dc[per][dsc]=1;else delete D.dc[per][dsc];sD();render()}
+function dx(j,c){var e=D.el[j];if(c&&e.k[per][dsc]!=null&&!confirm("La note de "+e.n+" sera retirée. Continuer ?"))return;pu({t:"x",e:e,p:per,d:dsc,f:!!e.x[per][dsc],v:e.k[per][dsc]});if(c){delete e.k[per][dsc];e.x[per][dsc]=1}else delete e.x[per][dsc];sD();render()}
+function dt(j,c){var e=D.el[j];pu({t:"dt",e:e,p:per,v:e.t[per]});e.t[per]=c?1:0;sD();render()}
+function setN(j,inp){var t=inp.value.replace(",",".").trim(),e=D.el[j],v=null;if(t!==""){v=Number(t);if(isNaN(v)||v<0||v>bar(dsc)){inp.classList.add("miss");return}}
+ var l=UN[UN.length-1];if(!(l&&l.t=="n"&&l.e===e&&l.p==per&&l.d==dsc))pu({t:"n",e:e,p:per,d:dsc,v:e.k[per][dsc]});
+ if(v==null){delete e.k[per][dsc];inp.classList.add("miss");inp.classList.remove("chk")}else{e.k[per][dsc]=v;inp.classList.remove("miss");inp.classList.toggle("chk",unu(v,ust()))}
+ sD();var m=$("mc");if(m)m.textContent=mtx()}
+function addE(){var n=$("nn").value.trim();if(!n)return;if(D.el.length>=150)return alert("150 élèves maximum.");D.el.push(nel(n,$("ng").value,$("ns").value));sortE();sD();render()}
+function delE(i){if(me.a&&confirm("Supprimer "+D.el[i].n+" et toutes ses notes ?")){pu({t:"del",e:D.el[i]});D.el.splice(i,1);sD();render()}}
+function chgP(u,p){if(!p)return;if(p.length<6)return alert("Mot de passe : 6 caractères minimum.");acc.forEach(function(a){if(a.u==u)a.p=p});sA();alert(me&&u==me.u?"Mot de passe modifié.":"Mot de passe modifié. Pour qu’il soit utilisé, envoyez à l’utilisateur un nouveau fichier ou utilisez « Débloquer ».");render()}
+function addU(){var u=$("au").value.trim(),p=$("ap").value;if(!u||!p)return alert("Identifiant et mot de passe requis.");if(p.length<6)return alert("Mot de passe : 6 caractères minimum.");if(acc.some(function(a){return a.u==u}))return alert("Cet identifiant existe déjà.");acc.push({u:u,p:p});sA();render()}
+function delU(u){if(me.a&&confirm("Supprimer le compte "+u+" ? Ses données restent sur l’appareil.")){acc=acc.filter(function(a){return a.u!=u||a.a});sA();render()}}
+function loadAcc(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var P=JSON.parse(r.result);if(!P.u||!P.s||!P.i||!P.c||!P.rh)throw 0;LS.s("gu_pay",P);PAY=P;me=null;D=null;render()}catch(e){alert("Fichier d’accès invalide.")}};r.readAsText(f)}
+function share(){var url=location.href;if(navigator.share)navigator.share({title:"Gestion des notes",url:url}).catch(function(){});else{box=url;render()}}
+function exp(t,u){var o;if(t=="acc"){var a=acc.filter(function(x){return x.u==u})[0];o={t:"acc",v:[{u:a.u,p:a.p}]}}else o={t:"data",u:me.u,v:D};box=JSON.stringify(o);render();try{$("imp").select();if(navigator.clipboard)navigator.clipboard.writeText(box)}catch(e){}}
+function imp(){var x;try{x=JSON.parse($("imp").value)}catch(e){return alert("Code invalide.")}impX(x)}
+function impX(x){
+ if(x.t=="acc"&&Array.isArray(x.v)){var n=0;x.v.forEach(function(a){if(a&&a.u&&a.p&&!acc.some(function(o){return o.u==a.u})){acc.push({u:String(a.u),p:String(a.p)});n++}});sA();alert(n?"Compte importé. Vous pouvez vous connecter.":"Aucun nouveau compte (identifiant déjà présent).");render()}
+ else if(x.t=="data"&&me&&x.v&&Array.isArray(x.v.disc)&&Array.isArray(x.v.el)&&confirm("Remplacer les données actuelles ? Une copie de sécurité est conservée.")){LS.s("gn_b_"+me.u,D);D=mig(x.v);sD();render()}else alert("Rien à importer.")}
+function b64(a){var s="";new Uint8Array(a).forEach(function(c){s+=String.fromCharCode(c)});return btoa(s)}
+function ub(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
+async function ckey(p,salt){var m=await crypto.subtle.importKey("raw",new TextEncoder().encode(p),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:150000,hash:"SHA-256"},m,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function enc(p,o){var s=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await ckey(p,s),c=await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(JSON.stringify(o)));return{s:b64(s),i:b64(iv),c:b64(c)}}
+async function dec(p,P){var k=await ckey(p,ub(P.s)),r=await crypto.subtle.decrypt({name:"AES-GCM",iv:ub(P.i)},k,ub(P.c));return JSON.parse(new TextDecoder().decode(r))}
+async function mkf(u,lite){var a=acc.filter(function(x){return x.u==u})[0];if(!a||!me||!me.a)return;if(!(window.crypto&&crypto.subtle))return alert("Fonction indisponible dans ce navigateur.");
+ var inc=confirm("Inclure aussi la liste des élèves (sans notes) dans le fichier de "+u+" ?"),d=mig(JSON.parse(JSON.stringify(D)));d.cls="";d.dc=[{},{},{}];d.el=inc?d.el.map(function(e){return nel(e.n,e.g,e.s)}):[];
+ var P=await enc(a.p,{u:a.u,d:d});P.u=a.u;P.rs=b64(crypto.getRandomValues(new Uint8Array(16)));P.rh=await hb(rkOf(a),P.rs);
+if(lite){var fl="Acces_"+a.u.replace(/[^\w-]/g,"_")+".txt",fo=new File([JSON.stringify(P)],fl,{type:"text/plain"});
+ if(navigator.canShare&&navigator.canShare({files:[fo]})){try{await navigator.share({files:[fo],title:fl});return}catch(e){if(e.name=="AbortError")return}}
+ var l2=document.createElement("a");l2.href=URL.createObjectURL(fo);l2.download=fl;document.body.appendChild(l2);l2.click();l2.remove();return}
+ var H='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Gestion des notes</title><style id="css">'+$("css").textContent+'</style></head><body><div class="w" id="app"></div><script id="pay" type="application/json">'+JSON.stringify(P)+'<\/script><script id="code">'+$("code").textContent+'<\/script></body></html>';
+ var fn="Gestion_notes_"+a.u.replace(/[^\w-]/g,"_")+".html",f=new File([H],fn,{type:"text/html"});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:fn});return}catch(e){if(e.name=="AbortError")return}}
+ var l=document.createElement("a");l.href=URL.createObjectURL(f);l.download=fn;document.body.appendChild(l);l.click();l.remove()}
+function cmpN(a,b){return String(a.n).localeCompare(String(b.n),"fr",{sensitivity:"base"})}
+function sortE(){if(D)D.el.sort(cmpN)}
+var UN=[];
+function pu(o){UN.push(o);if(UN.length>60)UN.shift()}
+function undo(){var u=UN.pop();if(!u)return alert("Rien à annuler.");
+ if(u.t=="n"){if(u.v==null)delete u.e.k[u.p][u.d];else u.e.k[u.p][u.d]=u.v}
+ else if(u.t=="x"){if(u.f)u.e.x[u.p][u.d]=1;else delete u.e.x[u.p][u.d];if(u.v==null)delete u.e.k[u.p][u.d];else u.e.k[u.p][u.d]=u.v}
+ else if(u.t=="dt"){u.e.t[u.p]=u.v}
+ else if(u.t=="del"){D.el.push(u.e);sortE()}
+ else if(u.t=="dels"){u.l.forEach(function(e){D.el.push(e)});sortE()}
+ sD();render()}
+function quit(){UN=[];box="";me=null;D=null;render()}
+function ust(){var v=[];D.el.forEach(function(e){var x=e.k[per][dsc];if(!e.t[per]&&!e.x[per][dsc]&&x!=null)v.push(x)});var n=v.length,m=v.reduce(function(a,b){return a+b},0)/(n||1),sd=Math.sqrt(v.reduce(function(a,b){return a+(b-m)*(b-m)},0)/(n||1));return{n:n,m:m,sd:sd}}
+function unu(v,st){return v!=null&&st.n>=8&&st.sd>0&&Math.abs(v-st.m)>2*st.sd}
+function rk(r,R){if(!r.r)return"–";var n=r.r,t=R.some(function(o){return o!==r&&o.r==n});return(n==1?"1er":n+"e")+(t?" ex":"")}
+function qf(q){q=nm(q);document.querySelectorAll("[data-n]").forEach(function(r){r.style.display=r.getAttribute("data-n").indexOf(q)<0?"none":""})}
+function rdF(inp,cb){var f=inp.files[0];if(!f)return;f.arrayBuffer().then(function(b){var t=new TextDecoder("utf-8").decode(b);if(t.indexOf("\ufffd")>=0)t=new TextDecoder("windows-1252").decode(b);cb(t)});inp.value=""}
+async function shF(fn,txt,mime){var f=new File([txt],fn,{type:mime});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:fn});return true}catch(e){if(e.name=="AbortError")return false}}var l=document.createElement("a");l.href=URL.createObjectURL(f);l.download=fn;document.body.appendChild(l);l.click();l.remove();return true}
+function csvq(x){x=x==null?"":String(x);return/[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}
+function csvRes(){var R=res(per),ds=[],L=[];D.disc.forEach(function(d,i){if(d.n)ds.push(i)});
+ var h=["Rang","Nom et prénoms","Genre","Statut"].concat(per<3?ds.map(function(i){return D.disc[i].n+" /"+bar(i)}):["T1","T2","T3"],["Moyenne /10"],per==3?["Décision"]:[],["Notes manquantes"]);
+ L.push([(D.cls||"Classe")+(D.niv?" "+D.niv:""),PN[per]]);L.push(h);
+ R.rows.forEach(function(r){var e=r.e,c=[r.r?rk(r,R.rows):"",e.n,e.g,e.s];
+  if(per<3)ds.forEach(function(i){var v=e.k[per][i];c.push(e.t[per]?"Non concerné":D.disc[i].c==0||D.dc[per][i]?"":e.x[per][i]?"Disp.":v==null?"":String(v).replace(".",","))});
+  else r.ms.forEach(function(a){c.push(a.d?"Disp.":f2(a.m))});
+  c.push(f2(r.m));if(per==3)c.push(r.m==null?"":!ge(r.m,5)?"Redouble":"Passe");c.push(r.x||"");L.push(c)});
+ L.push([]);L.push(["Moyenne de la classe /10",f2(R.cm)]);
+ return"\ufeff"+L.map(function(r){return r.map(csvq).join(";")}).join("\r\n")}
+function exCsv(){shF("Resultats_"+(D.cls||"classe").replace(/[^\w-]/g,"_")+"_"+["T1","T2","T3","Annuel"][per]+".csv",csvRes(),"text/csv")}
+function sumTxt(){var R=res(per),W=R.rows.filter(function(r){return r.m!=null}).map(function(r){return{g:r.e.g,v:r.m}}),o=cnt(W),a=o.M[0]+o.F[0],b=o.M[1]+o.F[1],t=a+b;
+ return"📚 "+(D.cls||"Classe")+(D.niv?" ("+D.niv+")":"")+" – "+PN[per]+"\n"+gtx()+"\nMoyenne de la classe : "+f2(R.cm)+" / 10\nOnt la moyenne : "+a+" ("+pc(a,t)+") dont "+o.M[0]+" garçons et "+o.F[0]+" filles\nN’ont pas la moyenne : "+b+" ("+pc(b,t)+") dont "+o.M[1]+" garçons et "+o.F[1]+" filles"}
+function sendTxt(){var t=sumTxt();if(navigator.share)navigator.share({text:t}).catch(function(){});else{try{navigator.clipboard.writeText(t)}catch(e){}alert("Résumé copié : collez-le dans WhatsApp.")}}
+function parseL(t){var o=[];t.split(/\r?\n/).forEach(function(l){l=l.trim();if(!l)return;var c=l.split(/[;\t]/);if(c.length==1){var d=l.split(",");if(d.length>1&&/^(m|f|g|h|masc|fem|fille|garc)/.test(nm(d[1])))c=d}
+ c=c.map(function(x){return x.replace(/^"|"$/g,"").trim()});var n=c[0];if(!n||/^(nom|noms|nomprenoms|nomsprenoms|nometprenoms|nomsetprenoms|eleves?)$/.test(nm(n)))return;
+ var g=nm(c[1]||""),s=nm(c[2]||"");o.push({n:n,g:/^(f|fille|fem)/.test(g)?"F":/^(m|g|h|masc|garc)/.test(g)?"M":null,s:/^r/.test(s)?"Redoublant":"Passant"})});return o}
+function addRows(R){var a=0,d=0,q=0,ng=0;R.forEach(function(r){if(D.el.some(function(e){return nm(e.n)==nm(r.n)})){d++;return}if(D.el.length>=150){q++;return}D.el.push(nel(r.n,r.g||"M",r.s));a++;if(!r.g)ng++});sortE();sD();render();alert(a+" élève(s) ajouté(s)."+(d?"\n"+d+" déjà présent(s) : ignoré(s).":"")+(q?"\n"+q+" non ajouté(s) : limite de 150.":"")+(ng?"\n"+ng+" sans genre indiqué : mis à M par défaut, corrigez dans la liste.":""))}
+function addB(){addRows(parseL($("bulk").value))}
+async function bkF(){var ok=await shF("Sauvegarde_"+(D.cls||"classe").replace(/[^\w-]/g,"_")+"_"+new Date().toISOString().slice(0,10)+".txt",JSON.stringify({t:"data",u:me.u,v:D,d:new Date().toISOString()}),"text/plain");if(ok){LS.s("bk_"+(me.k||me.u),Date.now());render()}}
+function jF(inp,cb){rdF(inp,function(t){var x;try{x=JSON.parse(t)}catch(e){return alert("Fichier invalide.")}cb(x)})}
+function rsF(inp){jF(inp,impX)}
+function mgF(inp){jF(inp,mrg)}
+function mrg(x){var v=x&&x.v;if(!(x&&x.t=="data"&&v&&Array.isArray(v.disc)&&Array.isArray(v.el)))return alert("Fichier invalide.");mig(v);LS.s("gn_b_"+me.u,D);
+ var mp={},nn=0,nc=0,ns=0;v.disc.forEach(function(d,i){if(!d.n)return;var j=-1;D.disc.forEach(function(l,q){if(j<0&&l.n&&nm(l.n)==nm(d.n))j=q});if(j<0)D.disc.forEach(function(l,q){if(j<0&&!l.n){j=q;l.n=d.n;l.c=d.c}});if(j>=0)mp[i]=j});
+ v.el.forEach(function(e){var l=D.el.filter(function(y){return nm(y.n)==nm(e.n)})[0];if(!l){if(D.el.length>=150)return;l=nel(e.n,e.g,e.s);D.el.push(l);ns++}
+  [0,1,2].forEach(function(p){if(e.t[p]&&!l.t[p])l.t[p]=1;for(var i in mp){var j=mp[i],a=e.k[p][i],b=l.k[p][j];if(a!=null){if(b==null&&!l.x[p][j]){l.k[p][j]=a;nn++}else if(b!=null&&b!=a)nc++}if(e.x[p][i]&&l.k[p][j]==null)l.x[p][j]=1}})});
+ [0,1,2].forEach(function(p){for(var i in mp)if(v.dc[p][i])D.dc[p][mp[i]]=1});
+ sortE();sD();render();alert("Fusion terminée : "+nn+" note(s) ajoutée(s), "+ns+" élève(s) ajouté(s)."+(nc?"\n"+nc+" note(s) différente(s) : les vôtres ont été conservées.":""))}
+function bkb(){if(!D.el.length)return"";var t=LS.g("bk_"+(me.k||me.u),0);return Date.now()-t>6048e5?'<div class="card" style="border-color:var(--er)"><b>⚠ Sauvegarde conseillée</b><p class="m">'+(t?"Dernière sauvegarde : "+new Date(t).toLocaleDateString("fr-FR")+".":"Aucune sauvegarde faite.")+' Enregistrez votre travail dans un fichier.</p><button onclick="bkF()">Sauvegarder maintenant</button></div>':""}
+function bkCards(){return'<div class="card"><h2>Sauvegarde en fichier</h2><p class="m">Enregistre tout votre travail dans un fichier, à garder ou à envoyer sur WhatsApp.</p><button onclick="bkF()">💾 Sauvegarder dans un fichier</button><p class="m">Pour retrouver un travail sauvegardé, choisissez le fichier :</p><input type="file" onchange="rsF(this)"></div><div class="card"><h2>Classe partagée avec un collègue</h2><p class="m">Si deux enseignants tiennent la même classe : chacun envoie son fichier de sauvegarde à l’autre, qui le fusionne ici. Les notes manquantes sont complétées, vos notes ne sont jamais écrasées.</p><button onclick="bkF()">Envoyer mes données au collègue</button><p class="m">Fusionner le fichier du collègue :</p><input type="file" onchange="mgF(this)"></div><details class="card"><summary class="m">Code de sauvegarde (avancé)</summary><div class="r"><button class="s" onclick="exp(\'data\')">Mes données</button></div><textarea id="imp" placeholder="Code à copier ou à coller ici">'+esc(box)+'</textarea><button class="s" onclick="imp()">Importer ce code</button></details>'}
+function rkOf(a){if(!a.rk){a.rk=gen()+gen();sA()}return a.rk}
+async function hb(p,s){var m=await crypto.subtle.importKey("raw",new TextEncoder().encode(p),"PBKDF2",false,["deriveBits"]);return b64(await crypto.subtle.deriveBits({name:"PBKDF2",salt:ub(s),iterations:100000,hash:"SHA-256"},m,256))}
+function unl(u){var a=acc.filter(function(x){return x.u==u})[0];if(!a||!me||!me.a)return;var np=prompt("Nouveau mot de passe pour "+u+" (laissez vide pour une proposition automatique) :");if(np===null)return;np=np||gen();if(np.length<6)return alert("6 caractères minimum.");a.p=np;rkOf(a);sA();render();prompt("Envoyez ce code à "+u+" (WhatsApp). Son nouveau mot de passe sera : "+np,a.rk+"#"+np)}
+async function uunl(){var c=$("uc").value.trim(),i=c.indexOf("#"),k=i<0?c:c.slice(0,i),np=i<0?"":c.slice(i+1);if(!k||!PAY.rh||!(window.crypto&&crypto.subtle)||(await hb(k,PAY.rs))!==PAY.rh)return alert("Code incorrect.");if(np){var s=b64(crypto.getRandomValues(new Uint8Array(16)));LS.s("gu_pw_"+PAY.u,{s:s,h:await hb(np,s)})}LS.s("gu_f_"+PAY.u,0);alert("Application débloquée"+(np?". Utilisez votre nouveau mot de passe.":"."));render()}
+async function ulogin(){var p=$("p").value;if(!p)return;if(!(window.crypto&&crypto.subtle))return alert("Enregistrez ce fichier sur le téléphone puis ouvrez-le avec Chrome.");
+ var n=LS.g("gu_f_"+PAY.u,0);if(n>=5)return render();var vr=LS.g("gu_pw_"+PAY.u,null),ok=false,o=null;
+ if(vr){ok=(await hb(p,vr.s))===vr.h}else{try{o=await dec(p,PAY);ok=true}catch(e){}}
+ if(!ok){n++;LS.s("gu_f_"+PAY.u,n);alert(n>=5?"Application bloquée. Contactez l’administrateur.":"Mot de passe incorrect. Il reste "+(5-n)+" essai(s).");return render()}
+ LS.s("gu_f_"+PAY.u,0);var k="gu_"+PAY.u,d=LS.g(k,null);if(!d&&!o)return alert("Données introuvables sur cet appareil. Demandez un nouveau fichier à l’administrateur.");
+ me={u:PAY.u,k:k};D=mig(d||o.d);var pv=LS.g("gu_v_"+PAY.u,null);LS.s("gu_v_"+PAY.u,APPV);if(d&&pv!==APPV){LS.s("gu_b_"+PAY.u,d);alert("Nouvelle version : vos données ont été reprises automatiquement.")}LS.s(k,D);tab="disc";render()}
+var LA=Date.now();["touchstart","click","keydown","input"].forEach(function(t){document.addEventListener(t,function(){LA=Date.now()},true)});
+function lockCk(){if(me&&Date.now()-LA>3e5){sD();quit()}}
+setInterval(lockCk,15000);document.addEventListener("visibilitychange",function(){if(!document.hidden)lockCk()});
+function ren(inp,i){var e=D.el[i];if(!inp.value.trim()){inp.value=e.n;return}var a=D.el.slice();sortE();if(a.some(function(x,k){return x!==D.el[k]}))render()}
+function ckAll(){var c=[].slice.call(document.querySelectorAll(".ck")),all=c.every(function(x){return x.checked});c.forEach(function(x){x.checked=!all})}
+function delSel(){var c=[].slice.call(document.querySelectorAll(".ck")).filter(function(x){return x.checked}).map(function(x){return D.el[+x.getAttribute("data-i")]});if(!c.length)return alert("Cochez d’abord les élèves à retirer.");if(!confirm("Retirer "+c.length+" élève(s) et toutes leurs notes ? Le bouton « Annuler » permet de les rétablir."))return;pu({t:"dels",l:c});D.el=D.el.filter(function(e){return c.indexOf(e)<0});sD();render()}
+var PD={ps:[],c:"",y:802};
+function pq(t){return String(t).replace(/[’‘]/g,"'").replace(/[–—]/g,"-").replace(/≥/g,">=").replace(/≤/g,"<=").replace(/œ/g,"oe").replace(/[^\x20-\xff]/g,"?").replace(/[\\()]/g,"\\$&")}
+function pt(x,t,sz,b){PD.c+="BT /F"+(b?2:1)+" "+sz+" Tf "+x+" "+PD.y.toFixed(1)+" Td ("+pq(t)+") Tj ET\n"}
+function pnp(l){if(PD.c)PD.ps.push({c:PD.c,l:PD.l});PD.l=l===undefined?!!PD.l:!!l;PD.c="";PD.y=PD.l?555:802}
+function nf(v){return String(Math.round(v*100)/100).replace(".",",")}
+function wr(t,n){var o=[];while(t.length>n){var k=t.lastIndexOf(" ",n);if(k<1)k=n;o.push(t.slice(0,k));t=t.slice(k+1)}o.push(t);return o}
+function pw(t,sz,b,g){if(PD.y-g<50)pnp();PD.y-=g;pt(40,t,sz,b)}
+function ptb(H,W,R,fs){fs=fs||8.5;var rh=fs+6.5,tot=0;W.forEach(function(w){tot+=w});
+ function d0(c,b,g){PD.y-=rh;if(g!=null)PD.c+=g+" g 40 "+(PD.y-4)+" "+tot+" "+rh+" re f 0 g\n";var x=40;c.forEach(function(v,k){pt(x+3,String(v).slice(0,Math.floor((W[k]-4)/(fs*0.58))),fs,b);x+=W[k]});PD.c+="0.75 G 40 "+(PD.y-4)+" m "+(40+tot)+" "+(PD.y-4)+" l S 0 G\n"}
+ function dr(c,b,g){if(PD.y-rh<50){pnp();if(c!==H)d0(H,1,.85)}d0(c,b,g)}
+ dr(H,1,.85);R.forEach(function(r){dr(r,r.b?1:0,null)})}
+function dst(){var o=[];D.disc.forEach(function(d,i){if(!d.n||d.c!=1)return;var L=[];D.el.forEach(function(e){var v;
+ if(per<3){if(e.t[per]||e.x[per][i]||D.dc[per][i])return;v=e.k[per][i]}
+ else{var s=0,n=0;[0,1,2].forEach(function(q){var w=e.k[q][i];if(!e.t[q]&&!e.x[q][i]&&!D.dc[q][i]&&w!=null){s+=w;n++}});v=n?s/n:null}
+ if(v!=null)L.push({g:e.g,v:v})});
+ if(!L.length)return;var c=cnt(L,bar(i)/2);o.push([d.n,"/"+bar(i),c.M[0],c.F[0],c.M[0]+c.F[0],c.M[1],c.F[1],c.M[1]+c.F[1]])});return o}
+function gtb(o){function rw(n,x,y){return[n,x+y,x,pc(x,x+y),y,pc(y,x+y)]}var t=rw("Total",o.M[0]+o.F[0],o.M[1]+o.F[1]);t.b=1;return[rw("Garçons",o.M[0],o.M[1]),rw("Filles",o.F[0],o.F[1]),t]}
+function psec(p){per=p;var R=res(p),W=R.rows.filter(function(r){return r.m!=null}).map(function(r){return{g:r.e.g,v:r.m}}),o=cnt(W),ds=dst();
+ pw((D.cls||"Classe")+(D.niv?" ("+D.niv+")":"")+" - "+PN[p],15,1,24);
+ pw("Établi le "+new Date().toLocaleDateString("fr-FR")+" - "+gtx(),9,0,14);
+ if(R.nx)pw("Attention : "+R.nx+" élève(s) avec notes manquantes - moyennes provisoires.",9,1,14);
+ pw("Statistiques par discipline",11,1,24);
+ pw("Moy. = ont la moyenne (au moins la moitié du barème) ; Sous = n'ont pas la moyenne ; G garçons, F filles, T total.",8,0,12);
+ if(ds.length)ptb(["Discipline","Barème","Moy. G","Moy. F","Moy. T","Sous G","Sous F","Sous T"],[150,45,53,53,53,53,53,55],ds);else pw("Aucune note saisie.",9,0,14);
+ pw("Moyenne générale - "+PN[p],11,1,26);
+ pw("Moyenne de la classe : "+f2(R.cm)+" / 10",9,0,14);
+ ptb(["","Effectif","Ont la moyenne (5 à 10)","%","N'ont pas la moyenne (< 5)","%"],[80,55,130,55,140,55],gtb(o));
+ if(p==3){pw("Décision de fin d'année",11,1,26);ptb(["","Effectif","Passent (5 à 10)","%","Redoublent (0 à 4,99)","%"],[80,55,130,55,140,55],gtb(o))}
+ if(p<3){var A=act(p);pnp(true);pw((D.cls||"Classe")+(D.niv?" ("+D.niv+")":"")+" - Relevé de notes - "+PN[p],13,1,22);
+  if(!A.length){pw("Aucune discipline notée pour cette période.",9,0,16);return}
+  var nw=Math.max(22,Math.min(60,Math.floor((762-270)/A.length))),H=["Rang","Nom et prénoms","G"].concat(A.map(function(i){return D.disc[i].n}),["Total","Moyenne"]),Wd=[36,130,18].concat(A.map(function(){return nw}),[40,46]);
+  ptb(H,Wd,R.rows.map(function(r){var e=r.e,tot=0,n=0,c=[rk(r,R.rows),e.n,e.g];A.forEach(function(i){var v=e.k[p][i];if(e.t[p])c.push("");else if(e.x[p][i])c.push("Disp.");else{c.push(v==null?"":nf(v));if(v!=null){tot+=v;n++}}});c.push(n?nf(tot):"-");c.push(e.t[p]?"Disp.":f2(r.m)+(r.x?"*":""));return c}),7);
+  pw("Disciplines (barème) :",8,1,16);wr(A.map(function(i){return D.disc[i].n+" /"+bar(i)}).join(" ; "),170).forEach(function(l){pw(l,8,0,11)});
+  pw("Total = somme des notes. Moyenne = total ÷ total des barèmes x 10. * = notes manquantes. Disp. = dispensé.",8,0,13)}
+ else{pw("Résultats des élèves",11,1,26);ptb(["Rang","Nom et prénoms","G","Statut","T1","T2","T3","Total","Moy.","Décision","Manq."],[38,130,20,58,36,36,36,40,42,52,27],R.rows.map(function(r){var t=0;r.ms.forEach(function(a){if(!a.d&&a.m!=null)t+=a.m});return[rk(r,R.rows),r.e.n,r.e.g,r.e.s].concat(r.ms.map(function(a){return a.d?"Disp.":f2(a.m)}),[r.m==null?"-":f2(t),f2(r.m),r.m==null?"-":!ge(r.m,5)?"Redouble":"Passe",r.x||""])}))}}
+function pfin(){pnp();var out="%PDF-1.4\n",off=[],n=PD.ps.length,k=[];
+ function add(s){off.push(out.length);out+=off.length+" 0 obj\n"+s+"\nendobj\n"}
+ for(var i=0;i<n;i++)k.push((5+i*2)+" 0 R");
+ add("<< /Type /Catalog /Pages 2 0 R >>");add("<< /Type /Pages /Kids ["+k.join(" ")+"] /Count "+n+" >>");
+ add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+ PD.ps.forEach(function(q,i){var c=q.c;add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+(q.l?842:595)+" "+(q.l?595:842)+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+(6+i*2)+" 0 R >>");add("<< /Length "+c.length+" >>\nstream\n"+c+"endstream")});
+ var x=out.length;out+="xref\n0 "+(off.length+1)+"\n0000000000 65535 f \n";off.forEach(function(o){out+=("0000000000"+o).slice(-10)+" 00000 n \n"});out+="trailer\n<< /Size "+(off.length+1)+" /Root 1 0 R >>\nstartxref\n"+x+"\n%%EOF";
+ var u=new Uint8Array(out.length);for(var j=0;j<out.length;j++)u[j]=out.charCodeAt(j)&255;return u}
+function exPdf(all){var sv=per,ps=all?[0,1,2,3]:[sv],c=0;PD={ps:[],c:"",y:802,l:false};
+ ps.forEach(function(p){per=p;var R=res(p);if(all&&R.rows.every(function(r){return r.m==null&&!r.d}))return;if(c++)pnp(false);psec(p)});per=sv;
+ if(!c)return alert("Aucune note à exporter.");
+ shF("Resultats_"+(D.cls||"classe").replace(/[^\w-]/g,"_")+"_"+(all?"annee":["T1","T2","T3","Annuel"][sv])+".pdf",pfin(),"application/pdf")}
+if(!PAY&&!acc.length){var sp=LS.g("gu_pay",null);if(sp&&sp.u)PAY=sp}
+if("serviceWorker"in navigator&&location.protocol.indexOf("http")==0)navigator.serviceWorker.register("sw.js").catch(function(){});
+window.addEventListener("pagehide",sD);document.addEventListener("visibilitychange",function(){if(document.hidden)sD()});
+render();
+</script></body></html>
